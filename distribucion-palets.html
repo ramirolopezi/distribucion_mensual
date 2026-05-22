@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Distribución de Palets</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #eef1f6;
+      color: #222;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a2f4a, #2d5580);
+      color: white;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    }
+    header h1 { font-size: 22px; font-weight: 700; letter-spacing: .3px; }
+    header span { font-size: 28px; }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 24px 20px; }
+
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .card h2 { font-size: 16px; font-weight: 700; color: #1a2f4a; margin-bottom: 16px; }
+
+    /* FORM */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 2fr 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+    @media (max-width: 900px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .form-grid .btn-add { grid-column: span 2; }
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+    }
+    .field input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid #d0d5de;
+      border-radius: 7px;
+      font-size: 14px;
+      transition: border-color .2s;
+      outline: none;
+    }
+    .field input:focus { border-color: #2d5580; }
+
+    /* BUTTONS */
+    button { cursor: pointer; border: none; font-family: inherit; font-weight: 600; border-radius: 7px; transition: filter .15s, transform .1s; }
+    button:active { transform: scale(.97); }
+
+    .btn-add {
+      background: #2d5580;
+      color: #fff;
+      padding: 9px 20px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .btn-add:hover { filter: brightness(1.12); }
+
+    .btn-calc {
+      background: #1d8c4f;
+      color: #fff;
+      padding: 10px 28px;
+      font-size: 15px;
+    }
+    .btn-calc:hover:not(:disabled) { filter: brightness(1.1); }
+    .btn-calc:disabled { background: #aaa; cursor: not-allowed; }
+
+    .btn-danger { background: #c0392b; color: #fff; padding: 8px 16px; font-size: 13px; }
+    .btn-danger:hover { filter: brightness(1.1); }
+
+    .btn-icon { background: none; color: #c0392b; font-size: 16px; padding: 4px 8px; border-radius: 4px; }
+    .btn-icon:hover { background: #fde8e6; }
+
+    .btn-print {
+      background: #555;
+      color: #fff;
+      padding: 8px 16px;
+      font-size: 13px;
+    }
+    .btn-print:hover { filter: brightness(1.1); }
+
+    /* TABLE */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    thead th {
+      background: #1a2f4a;
+      color: #fff;
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    tbody tr:nth-child(even) { background: #f7f8fb; }
+    tbody tr:hover { background: #edf2fb; }
+    tbody td { padding: 8px 12px; border-bottom: 1px solid #eee; }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .tag-ok { background: #d4f5e3; color: #1d6b3f; }
+    .tag-split { background: #fde9c4; color: #8a5200; }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .total-label { font-weight: 600; font-size: 14px; color: #444; }
+
+    /* SUMMARY STATS */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 14px;
+      margin-bottom: 6px;
+    }
+    .stat-box {
+      text-align: center;
+      background: #f0f4fb;
+      border-radius: 9px;
+      padding: 14px 10px;
+    }
+    .stat-box .val { font-size: 30px; font-weight: 800; color: #1a2f4a; line-height: 1; }
+    .stat-box .lbl { font-size: 11px; color: #666; margin-top: 5px; text-transform: uppercase; letter-spacing: .4px; }
+
+    /* PALLETS GRID */
+    .pallets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 16px;
+    }
+
+    .pallet {
+      border: 2px solid #d9a22e;
+      border-radius: 10px;
+      padding: 14px;
+      background: #fffbf0;
+    }
+    .pallet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .pallet-name { font-weight: 800; font-size: 15px; color: #8a5200; }
+    .pallet-count { font-size: 12px; color: #888; }
+
+    .fill-bar {
+      height: 7px;
+      background: #eed5a0;
+      border-radius: 4px;
+      margin-bottom: 11px;
+      overflow: hidden;
+    }
+    .fill-bar-inner {
+      height: 100%;
+      border-radius: 4px;
+      background: #1d8c4f;
+      transition: width .4s;
+    }
+    .fill-bar-inner.warn { background: #d97706; }
+    .fill-bar-inner.full { background: #c0392b; }
+
+    .order-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 6px;
+      margin-bottom: 5px;
+      font-size: 13px;
+    }
+    .order-row.normal { background: #e8f3ff; border-left: 3px solid #2d5580; }
+    .order-row.chunk { background: #fff4e0; border-left: 3px solid #d97706; }
+
+    .order-info strong { display: block; font-weight: 700; font-size: 13px; }
+    .order-info small { color: #666; font-size: 11px; }
+
+    .order-boxes {
+      font-weight: 800;
+      font-size: 14px;
+      color: #1a2f4a;
+      white-space: nowrap;
+    }
+
+    .chunk-badge {
+      background: #d97706;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 10px;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+
+    .empty { text-align: center; padding: 36px; color: #aaa; font-size: 14px; }
+
+    /* BULK IMPORT */
+    .bulk-toggle {
+      background: none;
+      border: 1.5px solid #2d5580;
+      color: #2d5580;
+      padding: 7px 16px;
+      font-size: 13px;
+      border-radius: 7px;
+      margin-bottom: 14px;
+    }
+    .bulk-toggle:hover { background: #edf2fb; }
+
+    .bulk-panel { display: none; }
+    .bulk-panel.open { display: block; }
+
+    .bulk-panel textarea {
+      width: 100%;
+      height: 180px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px;
+      border: 1.5px solid #d0d5de;
+      border-radius: 7px;
+      padding: 10px 12px;
+      resize: vertical;
+      outline: none;
+      line-height: 1.6;
+    }
+    .bulk-panel textarea:focus { border-color: #2d5580; }
+
+    .bulk-hint { font-size: 12px; color: #888; margin: 8px 0 12px; line-height: 1.6; }
+    .bulk-hint code { background: #eee; padding: 1px 5px; border-radius: 3px; font-family: monospace; }
+
+    .bulk-actions { display: flex; gap: 10px; align-items: center; }
+    .btn-import { background: #2d5580; color: #fff; padding: 9px 20px; font-size: 14px; }
+    .btn-import:hover { filter: brightness(1.12); }
+
+    .import-feedback { font-size: 13px; font-weight: 600; }
+    .import-feedback.ok { color: #1d8c4f; }
+    .import-feedback.err { color: #c0392b; }
+
+    /* PRINT */
+    @media print {
+      header { background: #1a2f4a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .no-print { display: none !important; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
+      body { background: #fff; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span>📦</span>
+  <h1>Distribución de Palets — Entregas Latinoamérica</h1>
+</header>
+
+<div class="container">
+
+  <!-- BULK IMPORT -->
+  <div class="card no-print">
+    <button class="bulk-toggle" onclick="toggleBulk()">📋 Carga masiva (pegar desde Excel)</button>
+    <div class="bulk-panel" id="bulk-panel">
+      <p class="bulk-hint">
+        Pegá las columnas directamente desde Excel. Formatos aceptados:<br>
+        · 3 columnas: <code>DESTINO &nbsp; N°ORDEN &nbsp; CAJAS</code><br>
+        · 4 columnas: <code>DESTINO &nbsp; N°ORDEN &nbsp; ARTÍCULO &nbsp; CAJAS</code><br>
+        Los separadores pueden ser tabulaciones, comas o punto y coma.
+      </p>
+      <textarea id="bulk-text" placeholder="HT3447&#9;0902751416&#9;64&#10;IC1299&#9;0902751444&#9;71&#10;JL6121&#9;0902623019&#9;35"></textarea>
+      <div class="bulk-actions" style="margin-top:10px;">
+        <button class="btn-import" onclick="importBulk()">Importar</button>
+        <button class="btn-danger" onclick="document.getElementById('bulk-text').value=''">Limpiar</button>
+        <span class="import-feedback" id="import-feedback"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORM -->
+  <div class="card no-print">
+    <h2>Agregar Orden de Compra</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>N° Orden de Compra</label>
+        <input id="inp-oc" type="text" placeholder="Ej: OC-2024-001">
+      </div>
+      <div class="field">
+        <label>País / Destino</label>
+        <input id="inp-pais" type="text" placeholder="Ej: Argentina">
+      </div>
+      <div class="field">
+        <label>Artículo</label>
+        <input id="inp-art" type="text" placeholder="Ej: Media Deportiva Talle M">
+      </div>
+      <div class="field">
+        <label>Cajas</label>
+        <input id="inp-cajas" type="number" placeholder="0" min="1">
+      </div>
+      <button class="btn-add" onclick="addOrder()">+ Agregar</button>
+    </div>
+    <div id="form-error" style="display:none;margin-top:10px;color:#c0392b;font-size:13px;font-weight:600;"></div>
+  </div>
+
+  <!-- ORDERS TABLE -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2>Órdenes ingresadas &nbsp;<span id="order-count" style="color:#888;font-weight:400;font-size:14px;">(0)</span></h2>
+      <button class="btn-danger no-print" onclick="clearAll()">Limpiar todo</button>
+    </div>
+    <div class="table-wrap" id="table-wrap">
+      <div class="empty">Aún no hay órdenes. Agregá una usando el formulario de arriba.</div>
+    </div>
+    <div class="toolbar">
+      <span class="total-label" id="total-label"></span>
+      <div style="display:flex;gap:10px;" class="no-print">
+        <button class="btn-calc" id="btn-calc" onclick="calculate()" disabled>Calcular distribución de palets</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="result-section" style="display:none;">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2>Resumen</h2>
+        <button class="btn-print no-print" onclick="openPrintModal()">🖨️ Confirmar e Imprimir</button>
+      </div>
+      <div class="stats-grid" id="stats"></div>
+    </div>
+    <div class="card">
+      <h2>Detalle por palét</h2>
+      <div class="pallets-grid" id="pallets-grid"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- PRINT MODAL -->
+<div id="print-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:12px;padding:32px;max-width:420px;width:92%;box-shadow:0 10px 40px rgba(0,0,0,.25);">
+    <h3 style="font-size:17px;color:#1a2f4a;margin-bottom:20px;">Datos para la hoja de impresión</h3>
+    <div style="margin-bottom:14px;">
+      <label style="display:block;font-size:12px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px;">Mes</label>
+      <input id="print-mes" type="month" style="width:100%;padding:9px 12px;border:1.5px solid #d0d5de;border-radius:7px;font-size:14px;outline:none;">
+    </div>
+    <div style="margin-bottom:22px;">
+      <label style="display:block;font-size:12px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px;">País / Destino</label>
+      <input id="print-pais" type="text" placeholder="Ej: Argentina" style="width:100%;padding:9px 12px;border:1.5px solid #d0d5de;border-radius:7px;font-size:14px;outline:none;">
+    </div>
+    <div id="print-modal-error" style="display:none;color:#c0392b;font-size:13px;font-weight:600;margin-bottom:12px;"></div>
+    <div style="display:flex;gap:12px;justify-content:flex-end;">
+      <button onclick="closePrintModal()" style="background:#eee;color:#333;padding:9px 20px;font-size:14px;font-weight:700;border:none;border-radius:7px;cursor:pointer;">Cancelar</button>
+      <button onclick="generatePrint()" style="background:#1a2f4a;color:#fff;padding:9px 22px;font-size:14px;font-weight:700;border:none;border-radius:7px;cursor:pointer;">Abrir hoja imprimible</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DIALOG -->
+<div id="confirm-box" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:10px;padding:28px 32px;max-width:380px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2);text-align:center;">
+    <p id="confirm-msg" style="font-size:15px;margin-bottom:20px;color:#222;"></p>
+    <div style="display:flex;gap:12px;justify-content:center;">
+      <button id="confirm-yes" style="background:#c0392b;color:#fff;padding:9px 24px;font-size:14px;font-weight:700;border:none;border-radius:7px;cursor:pointer;">Sí, eliminar</button>
+      <button id="confirm-no"  style="background:#eee;color:#333;padding:9px 24px;font-size:14px;font-weight:700;border:none;border-radius:7px;cursor:pointer;">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const MAX = 30;
+  let orders = [];
+  let nextId = 1;
+
+  // ---------- Persistence ----------
+  function save() {
+    localStorage.setItem('palet-orders', JSON.stringify(orders));
+    localStorage.setItem('palet-nextId', nextId);
+  }
+  function load() {
+    try {
+      const o = localStorage.getItem('palet-orders');
+      const n = localStorage.getItem('palet-nextId');
+      if (o) orders = JSON.parse(o);
+      if (n) nextId = parseInt(n);
+    } catch(e) {}
+    renderTable();
+  }
+
+  // ---------- Add / Delete / Clear ----------
+  function addOrder() {
+    const oc   = document.getElementById('inp-oc').value.trim();
+    const pais = document.getElementById('inp-pais').value.trim();
+    const art  = document.getElementById('inp-art').value.trim();
+    const cajas = parseInt(document.getElementById('inp-cajas').value);
+
+    if (!oc || !cajas || cajas < 1) {
+      showFormError('Completá al menos N° Orden y Cajas.'); return;
+    }
+
+    showFormError('');
+    orders.push({ id: nextId++, oc, pais, art, cajas });
+    save();
+    clearForm();
+    renderTable();
+    document.getElementById('inp-oc').focus();
+  }
+
+  function deleteOrder(id) {
+    orders = orders.filter(o => o.id !== id);
+    save();
+    renderTable();
+    document.getElementById('result-section').style.display = 'none';
+  }
+
+  function clearAll() {
+    showConfirm('¿Eliminar todas las órdenes y el resultado?', () => {
+      orders = [];
+      save();
+      renderTable();
+      document.getElementById('result-section').style.display = 'none';
+    });
+  }
+
+  function clearForm() {
+    ['inp-oc','inp-pais','inp-art','inp-cajas'].forEach(id => document.getElementById(id).value = '');
+  }
+
+  // ---------- Render table ----------
+  function renderTable() {
+    document.getElementById('order-count').textContent = `(${orders.length})`;
+    document.getElementById('btn-calc').disabled = orders.length === 0;
+
+    const wrap = document.getElementById('table-wrap');
+    if (orders.length === 0) {
+      wrap.innerHTML = '<div class="empty">Aún no hay órdenes. Agregá una usando el formulario de arriba.</div>';
+      document.getElementById('total-label').textContent = '';
+      return;
+    }
+
+    const total = orders.reduce((s, o) => s + o.cajas, 0);
+    document.getElementById('total-label').textContent = `Total: ${total} cajas en ${orders.length} orden${orders.length>1?'es':''}`;
+
+    let html = `<table>
+      <thead><tr>
+        <th>#</th><th>N° Orden</th><th>País</th><th>Artículo</th>
+        <th style="text-align:right">Cajas</th><th>Estado</th><th class="no-print"></th>
+      </tr></thead><tbody>`;
+
+    orders.forEach((o, i) => {
+      const chunks = Math.ceil(o.cajas / MAX);
+      const tag = o.cajas <= MAX
+        ? '<span class="tag tag-ok">Sin dividir</span>'
+        : `<span class="tag tag-split">Dividida en ${chunks} partes</span>`;
+      html += `<tr>
+        <td style="color:#999">${i+1}</td>
+        <td><strong>${esc(o.oc)}</strong></td>
+        <td>${esc(o.pais)}</td>
+        <td>${esc(o.art)}</td>
+        <td style="text-align:right;font-weight:700">${o.cajas}</td>
+        <td>${tag}</td>
+        <td class="no-print"><button class="btn-icon" onclick="deleteOrder(${o.id})" title="Eliminar">✕</button></td>
+      </tr>`;
+    });
+
+    wrap.innerHTML = html + '</tbody></table>';
+  }
+
+  // ---------- Core algorithm ----------
+  function calculate() {
+    if (orders.length === 0) return;
+
+    // 1. Build atomic items
+    // - Orders ≤ MAX: one item, cannot split
+    // - Orders > MAX: split into ceil(cajas/MAX) chunks of MAX (last chunk is remainder)
+    const items = [];
+    orders.forEach(o => {
+      if (o.cajas <= MAX) {
+        items.push({ label: o.oc, pais: o.pais, art: o.art, boxes: o.cajas, chunk: 0, totalChunks: 1, orderId: o.id });
+      } else {
+        const n = Math.ceil(o.cajas / MAX);
+        let rem = o.cajas;
+        for (let c = 1; c <= n; c++) {
+          const b = Math.min(MAX, rem);
+          items.push({ label: o.oc, pais: o.pais, art: o.art, boxes: b, chunk: c, totalChunks: n, orderId: o.id });
+          rem -= b;
+        }
+      }
+    });
+
+    // 2. First Fit Decreasing bin packing
+    items.sort((a, b) => b.boxes - a.boxes);
+
+    const bins = [];
+    items.forEach(item => {
+      let placed = false;
+      for (const bin of bins) {
+        if (bin.rem >= item.boxes) {
+          bin.items.push(item);
+          bin.rem -= item.boxes;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) bins.push({ items: [item], rem: MAX - item.boxes });
+    });
+
+    lastBins = bins;
+    renderResult(bins);
+  }
+
+  // ---------- Render result ----------
+  function renderResult(bins) {
+    const totalBoxes = orders.reduce((s, o) => s + o.cajas, 0);
+    const splitCount = orders.filter(o => o.cajas > MAX).length;
+    const fullPallets = bins.filter(b => b.rem === 0).length;
+    const efficiency = ((totalBoxes / (bins.length * MAX)) * 100).toFixed(1);
+
+    document.getElementById('stats').innerHTML = `
+      <div class="stat-box"><div class="val">${bins.length}</div><div class="lbl">Palets totales</div></div>
+      <div class="stat-box"><div class="val">${orders.length}</div><div class="lbl">Órdenes</div></div>
+      <div class="stat-box"><div class="val">${totalBoxes}</div><div class="lbl">Cajas totales</div></div>
+      <div class="stat-box"><div class="val">${splitCount}</div><div class="lbl">Órdenes divididas</div></div>
+      <div class="stat-box"><div class="val">${fullPallets}</div><div class="lbl">Palets completos</div></div>
+      <div class="stat-box"><div class="val">${efficiency}%</div><div class="lbl">Ocupación promedio</div></div>
+    `;
+
+    let html = '';
+    bins.forEach((bin, i) => {
+      const used = MAX - bin.rem;
+      const pct  = Math.round((used / MAX) * 100);
+      const barCls = pct === 100 ? 'full' : pct >= 80 ? '' : 'warn';
+
+      html += `<div class="pallet">
+        <div class="pallet-header">
+          <span class="pallet-name">Palét ${i + 1}</span>
+          <span class="pallet-count">${used} / ${MAX} cajas · ${pct}%</span>
+        </div>
+        <div class="fill-bar"><div class="fill-bar-inner ${barCls}" style="width:${pct}%"></div></div>`;
+
+      bin.items.forEach(item => {
+        const isChunk = item.totalChunks > 1;
+        const badge   = isChunk ? `<span class="chunk-badge">Parte ${item.chunk}/${item.totalChunks}</span>` : '';
+        const rowCls  = isChunk ? 'chunk' : 'normal';
+        html += `<div class="order-row ${rowCls}">
+          <div class="order-info">
+            <strong>${esc(item.label)}${badge}</strong>
+            <small>${esc(item.pais)}${item.pais && item.art ? ' · ' : ''}${esc(item.art)}</small>
+          </div>
+          <div class="order-boxes">${item.boxes} cjs</div>
+        </div>`;
+      });
+
+      html += `</div>`;
+    });
+
+    document.getElementById('pallets-grid').innerHTML = html;
+    const rs = document.getElementById('result-section');
+    rs.style.display = 'block';
+    rs.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // ---------- Print ----------
+  let lastBins = [];
+
+  function openPrintModal() {
+    // Pre-fill month with current month
+    const now = new Date();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    document.getElementById('print-mes').value = `${now.getFullYear()}-${mm}`;
+
+    // Pre-fill country: use the most common pais in orders, or blank if mixed
+    const paisList = [...new Set(orders.map(o => o.pais).filter(p => p))];
+    document.getElementById('print-pais').value = paisList.length === 1 ? paisList[0] : '';
+
+    document.getElementById('print-modal-error').style.display = 'none';
+    document.getElementById('print-modal').style.display = 'flex';
+  }
+
+  function closePrintModal() {
+    document.getElementById('print-modal').style.display = 'none';
+  }
+
+  function generatePrint() {
+    const mesRaw = document.getElementById('print-mes').value;
+    const pais   = document.getElementById('print-pais').value.trim();
+    const errEl  = document.getElementById('print-modal-error');
+
+    if (!mesRaw || !pais) {
+      errEl.textContent = 'Completá el mes y el país antes de continuar.';
+      errEl.style.display = 'block';
+      return;
+    }
+    errEl.style.display = 'none';
+
+    // Format month as "Mayo 2025"
+    const [year, month] = mesRaw.split('-');
+    const monthNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
+                        'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const mesLabel = `${monthNames[parseInt(month) - 1]} ${year}`;
+
+    const totalBoxes = orders.reduce((s, o) => s + o.cajas, 0);
+
+    // Build one table row per order-item, grouped by pallet
+    let tableRows = '';
+    lastBins.forEach((bin, i) => {
+      const used = MAX - bin.rem;
+      // Pallet header row
+      tableRows += `<tr class="palet-header-row">
+        <td class="palet-num">PALÉT ${i + 1}</td>
+        <td colspan="2" class="palet-summary">${used} / ${MAX} cajas</td>
+      </tr>`;
+      // Order rows
+      bin.items.forEach(item => {
+        const parte = item.totalChunks > 1 ? `<span class="parte-tag">parte ${item.chunk}/${item.totalChunks}</span>` : '';
+        tableRows += `<tr class="order-row">
+          <td class="order-oc">${esc(item.label)} ${parte}</td>
+          <td class="order-art">${esc(item.art)}</td>
+          <td class="order-cajas">${item.boxes}</td>
+        </tr>`;
+      });
+    });
+
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Palets — ${esc(pais)} — ${mesLabel}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    @page { size: A4 portrait; margin: 1.2cm 1.4cm; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      color: #111;
+      background: #fff;
+      font-size: 11px;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 3px solid #1a2f4a;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .header-left .label {
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: #888;
+    }
+    .header-left .destino {
+      font-size: 22px;
+      font-weight: 800;
+      color: #1a2f4a;
+      line-height: 1.1;
+    }
+    .header-right { text-align: right; }
+    .header-right .mes {
+      font-size: 17px;
+      font-weight: 700;
+      color: #1a2f4a;
+    }
+    .header-right .totales {
+      font-size: 10px;
+      color: #555;
+      margin-top: 3px;
+    }
+
+    /* ── TABLE ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    /* Pallet header row */
+    tr.palet-header-row td {
+      background: #1a2f4a;
+      color: #fff;
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      padding: 4px 8px;
+    }
+    td.palet-num  { width: 80px; }
+    td.palet-summary { text-align: right; font-weight: 400; opacity: .8; font-size: 10px; }
+
+    /* Order rows */
+    tr.order-row td {
+      padding: 3px 8px;
+      border-bottom: 1px solid #eee;
+      vertical-align: middle;
+    }
+    tr.order-row:last-of-type td { border-bottom: none; }
+
+    td.order-oc    { font-weight: 600; width: 38%; }
+    td.order-art   { color: #444; width: 48%; }
+    td.order-cajas { text-align: center; font-weight: 700; width: 14%; }
+
+    /* Alternating pallet background */
+    tr.order-row.even td { background: #fafafa; }
+
+    .parte-tag {
+      display: inline-block;
+      background: #d97706;
+      color: #fff;
+      font-size: 8px;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 3px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    /* ── FOOTER ── */
+    .footer {
+      margin-top: 8px;
+      border-top: 1px solid #ddd;
+      padding-top: 5px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-left">
+      <div class="label">Destino</div>
+      <div class="destino">${esc(pais)}</div>
+    </div>
+    <div class="header-right">
+      <div class="mes">${mesLabel}</div>
+      <div class="totales">${lastBins.length} palets &nbsp;·&nbsp; ${orders.length} órdenes &nbsp;·&nbsp; ${totalBoxes} cajas</div>
+    </div>
+  </div>
+
+  <table>
+    <colgroup>
+      <col style="width:80px">
+      <col>
+      <col style="width:55px">
+    </colgroup>
+    ${tableRows}
+  </table>
+
+  <div class="footer">
+    <span>Distribución generada automáticamente</span>
+    <span>${esc(pais)} · ${mesLabel}</span>
+  </div>
+
+  <script>window.onload = () => window.print();<\/script>
+</body>
+</html>`;
+
+    closePrintModal();
+    const win = window.open('', '_blank');
+    win.document.write(html);
+    win.document.close();
+  }
+
+  // ---------- Bulk import ----------
+  function toggleBulk() {
+    const p = document.getElementById('bulk-panel');
+    p.classList.toggle('open');
+  }
+
+  function importBulk() {
+    const raw = document.getElementById('bulk-text').value.trim();
+    const fb  = document.getElementById('import-feedback');
+    if (!raw) { fb.textContent = 'Pegá datos primero.'; fb.className = 'import-feedback err'; return; }
+
+    const lines = raw.split(/\r?\n/).filter(l => l.trim());
+    let added = 0, errors = 0;
+
+    lines.forEach((line, i) => {
+      // detect separator: tab > semicolon > comma > 2+ spaces
+      let cols;
+      if (line.includes('\t'))       cols = line.split('\t');
+      else if (line.includes(';'))   cols = line.split(';');
+      else if (line.includes(','))   cols = line.split(',');
+      else                           cols = line.trim().split(/\s{2,}/);
+
+      cols = cols.map(c => c.trim()).filter(c => c !== '');
+
+      // expect 3 cols (destino, oc, cajas) or 4 (destino, oc, art, cajas)
+      if (cols.length < 3) { errors++; return; }
+
+      let pais, oc, art, cajas;
+      if (cols.length === 3) {
+        [pais, oc, cajas] = cols; art = '';
+      } else {
+        [pais, oc, art, cajas] = [cols[0], cols[1], cols[2], cols[cols.length - 1]];
+      }
+
+      cajas = parseInt(cajas);
+      if (!oc || isNaN(cajas) || cajas < 1) { errors++; return; }
+
+      orders.push({ id: nextId++, oc, pais: pais || '', art: art || '', cajas });
+      added++;
+    });
+
+    save();
+    renderTable();
+    document.getElementById('result-section').style.display = 'none';
+
+    if (added > 0 && errors === 0) {
+      fb.textContent = `✓ ${added} orden${added > 1 ? 'es' : ''} importada${added > 1 ? 's' : ''} correctamente.`;
+      fb.className = 'import-feedback ok';
+      document.getElementById('bulk-text').value = '';
+    } else if (added > 0) {
+      fb.textContent = `✓ ${added} importadas, ${errors} línea${errors > 1 ? 's' : ''} con error omitida${errors > 1 ? 's' : ''}.`;
+      fb.className = 'import-feedback ok';
+    } else {
+      fb.textContent = `✗ No se pudo importar ninguna línea. Revisá el formato.`;
+      fb.className = 'import-feedback err';
+    }
+  }
+
+  // ---------- Utils ----------
+  function esc(s) {
+    if (!s) return '';
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function showFormError(msg) {
+    const el = document.getElementById('form-error');
+    el.textContent = msg;
+    el.style.display = msg ? 'block' : 'none';
+  }
+
+  function showConfirm(msg, onYes) {
+    const box = document.getElementById('confirm-box');
+    document.getElementById('confirm-msg').textContent = msg;
+    box.style.display = 'flex';
+    document.getElementById('confirm-yes').onclick = () => { box.style.display = 'none'; onYes(); };
+    document.getElementById('confirm-no').onclick  = () => { box.style.display = 'none'; };
+  }
+
+  // Enter key on any form input
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const ids = ['inp-oc','inp-pais','inp-art','inp-cajas'];
+      if (ids.includes(e.target.id)) addOrder();
+    }
+  });
+
+  // Init
+  load();
+</script>
+</body>
+</html>
